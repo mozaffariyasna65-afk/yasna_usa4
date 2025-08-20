@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Productivity Cam</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root{
+      --bg1:#0f1226; --bg2:#1a1f3b; --text:#e6e8ff; --muted:#a5abdd;
+      --card:#151a33; --primary:#7c5cff; --danger:#ff5c7a; --ok:#00d4a1;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;color:var(--text);
+      background:radial-gradient(1200px 800px at 10% 10%, rgba(124,92,255,.15), transparent 60%),
+                 radial-gradient(1000px 600px at 90% 20%, rgba(0,212,161,.12), transparent 60%),
+                 linear-gradient(180deg, var(--bg1), var(--bg2)); min-height:100vh;}
+    nav{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid rgba(255,255,255,.08);position:sticky;top:0;backdrop-filter:blur(6px)}
+    nav .brand{font-weight:800;letter-spacing:.5px}
+    nav .links a{margin-left:14px;color:var(--text);text-decoration:none;opacity:.9;cursor:pointer}
+    .container{max-width:1100px;margin:24px auto;padding:0 16px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:18px; margin:10px 0; box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    h1,h2,h3{margin:8px 0 12px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    input,button{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:var(--text);margin:6px 0}
+    button{cursor:pointer}
+    .btn.primary{ background:linear-gradient(135deg, var(--primary), #9b7bff); border-color:transparent }
+    .btn.danger{ background:linear-gradient(135deg, var(--danger), #ff7b98); border-color:transparent }
+    .kv{ list-style:none; padding:0; margin:0 }
+    .kv li{ display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(255,255,255,.08) }
+    .kv span{ color:var(--muted) }
+    .thumb{ width:100%; height:180px; object-fit:cover; border-radius:12px; border:1px solid rgba(255,255,255,.1) }
+    .actions{ margin-top:10px; display:flex; gap:10px; flex-wrap:wrap }
+    section{display:none} section.active{display:block}
+    .flash{padding:10px;border-radius:8px;margin-bottom:10px}
+    .flash.success{background:rgba(0,212,161,.15);border:1px solid rgba(0,212,161,.4)}
+    .flash.danger{background:rgba(255,92,122,.15);border:1px solid rgba(255,255,255,.4)}
+    /* Video placeholder */
+    .video-wrap{ position:relative }
+    .video{ width:100%; border-radius:12px; border:1px solid rgba(255,255,255,.1) }
+    .video.placeholder{
+      display:flex; align-items:center; justify-content:center;
+      background:rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:12px; height:360px;
+    }
+    .video.placeholder .center{ opacity:.8 }
+    /* Live log */
+    .log{ max-height:220px; overflow:auto; font-family:ui-monospace,Consolas,monospace;
+          background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);
+          border-radius:10px; padding:10px; line-height:1.5 }
+    .log .line{ white-space:pre-wrap; opacity:.95; }
+    @media(max-width:900px){ .grid-2, .grid-3{grid-template-columns:1fr} }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <nav>
+    <div class="brand">🤖 Productivity Cam</div>
+    <div class="links">
+      <a onclick="show('login')">Login</a>
+      <a onclick="show('register')">Register</a>
+      <a onclick="needAuth('dashboard')">Dashboard</a>
+      <a onclick="needAuth('camera')">Camera</a>
+      <a onclick="needAuth('gallery')">Gallery</a>
+      <a id="logoutBtn" style="display:none" onclick="doLogout()">Logout</a>
+    </div>
+  </nav>
+
+  <div class="container" id="flash"></div>
+
+  <div class="container">
+    <!-- Login -->
+    <section id="login" class="card active">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <input name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button class="btn primary" type="submit">Login</button>
+      </form>
+    </section>
+
+    <!-- Register -->
+    <section id="register" class="card">
+      <h2>Register</h2>
+      <form id="registerForm" enctype="multipart/form-data">
+        <input name="username" placeholder="Username" required>
+        <input name="email" type="email" placeholder="Email" required>
+        <input name="password" type="password" placeholder="Password" required>
+        <label>Profile image (optional)
+          <input type="file" name="profile_image" accept="image/*">
+        </label>
+        <button class="btn primary" type="submit">Register</button>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="card">
+      <h2>Dashboard</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Emotion Distribution (24h)</h3>
+          <canvas id="emoPie"></canvas>
+        </div>
+        <div class="card">
+          <h3>Motion (last 24h)</h3>
+          <canvas id="motionLine"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Productivity (minutes per day, last 7 days)</h3>
+        <canvas id="prodBar"></canvas>
+      </div>
+    </section>
+
+    <!-- Camera -->
+    <section id="camera" class="card">
+      <h2>Camera</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="video-wrap">
+            <div id="videoPh" class="video placeholder">
+              <div class="center">📷 Stream is off — click “Start Camera”</div>
+            </div>
+            <!-- 1x1 transparent to avoid broken icon -->
+            <img id="video" class="video" style="display:none"
+                 src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+                 alt="Live stream">
+          </div>
+          <div class="actions">
+            <button class="btn primary" onclick="startCamera()">Start Camera</button>
+            <button class="btn" onclick="stopCamera()">Stop Camera</button>
+            <button class="btn" onclick="snapshot()">Take Snapshot</button>
+          </div>
+          <div class="card">
+            <h3>Live Event Log</h3>
+            <div id="log" class="log"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Real-time Report</h3>
+          <ul class="kv">
+            <li><span>Identity:</span> <strong id="m_name">—</strong></li>
+            <li><span>Emotion:</span> <strong id="m_emotion">—</strong></li>
+            <li><span>Arousal:</span> <strong id="m_arousal">0</strong></li>
+            <li><span>Motion:</span> <strong id="m_motion">0</strong></li>
+            <li><span>Entry time:</span> <strong id="m_entry">—</strong></li>
+            <li><span>Last seen:</span> <strong id="m_last">—</strong></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gallery -->
+    <section id="gallery" class="card">
+      <h2>Gallery & Photo Management</h2>
+      <div class="card">
+        <form id="uploadForm">
+          <input type="file" name="photos" id="photos" multiple accept="image/*">
+          <button class="btn primary" type="submit">Upload</button>
+        </form>
+      </div>
+      <div id="galleryGrid" class="grid-3"></div>
+    </section>
+  </div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+function flash(msg, cls="success"){ const d=document.createElement("div"); d.className=`flash ${cls}`; d.textContent=msg; $("#flash").appendChild(d); setTimeout(()=>d.remove(),4000); }
+
+function show(id){
+  $$("section").forEach(s=>s.classList.remove("active"));
+  $("#"+id).classList.add("active");
+}
+async function needAuth(id){
+  const me = await fetch("/me").then(r=>r.json());
+  if(!me.authenticated){ flash("You must login first.","danger"); show("login"); return; }
+  show(id);
+  if(id==="dashboard") loadCharts();
+  if(id==="gallery") loadGallery();
+  if(id==="camera") { startPolling(); startEventPolling(); }
+}
+async function updateAuthUI(){
+  const me = await fetch("/me").then(r=>r.json());
+  $("#logoutBtn").style.display = me.authenticated ? "inline" : "none";
+}
+updateAuthUI();
+
+$("#loginForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const r = await fetch("/login", {method:"POST", body:fd});
+  if(r.ok){ flash("Logged in."); updateAuthUI(); show("dashboard"); loadCharts(); }
+  else{ const j=await r.json(); flash(j.error||"Login failed","danger"); }
+});
+
+$("#registerForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const r = await fetch("/register", {method:"POST", body:fd});
+  if(r.ok){ flash("Registered & logged in."); updateAuthUI(); show("dashboard"); loadCharts(); }
+  else{ const j=await r.json(); flash(j.error||"Register failed","danger"); }
+});
+
+async function doLogout(){
+  const r = await fetch("/logout", {method:"POST"});
+  if(r.ok){ flash("Logged out."); updateAuthUI(); show("login"); }
+}
+
+// ----- Dashboard charts -----
+let emoPie, motionLine, prodBar;
+async function loadCharts(){
+  const data = await fetch("/metrics_data").then(r=>r.json());
+
+  // Destroy previous charts to avoid overlay
+  try{ emoPie && emoPie.destroy(); }catch(e){}
+  try{ motionLine && motionLine.destroy(); }catch(e){}
+  try{ prodBar && prodBar.destroy(); }catch(e){}
+
+  // Fallbacks so we always draw something
+  const emoLabels = Object.keys(data.emotions);
+  const emoValues = Object.values(data.emotions);
+  const _emoLabels = emoLabels.length ? emoLabels : ["No data yet"];
+  const _emoValues = emoLabels.length ? emoValues : [1];
+
+  emoPie = new Chart($("#emoPie"), {
+    type: "pie",
+    data: { labels: _emoLabels, datasets:[{ data: _emoValues }] },
+    options:{ responsive:true }
+  });
+
+  const times = data.motion_series.map(p=>p.t);
+  const mot   = data.motion_series.map(p=>p.motion);
+  const _times = times.length ? times : ["—"];
+  const _mot   = mot.length   ? mot   : [0];
+
+  motionLine = new Chart($("#motionLine"), {
+    type:"line",
+    data:{ labels:_times, datasets:[{ label:"Motion", data:_mot, fill:false }] },
+    options:{ responsive:true, scales:{ x:{ display:false } } }
+  });
+
+  const days = Object.keys(data.session_minutes_by_day).sort();
+  const _days = days.length ? days : ["—"];
+  const _mins = days.length ? days.map(k=>data.session_minutes_by_day[k]) : [0];
+
+  prodBar = new Chart($("#prodBar"), {
+    type:"bar",
+    data:{ labels:_days, datasets:[{ label:"Minutes", data:_mins }] },
+    options:{ responsive:true }
+  });
+}
+
+// ----- Camera -----
+let pollTimer = null, eventsPollTimer = null;
+const video = document.getElementById('video');
+const ph = document.getElementById('videoPh');
+
+function startPolling(){
+  if(pollTimer) return;
+  const step = async ()=>{
+    try{
+      const j = await fetch("/latest_metrics").then(r=>r.json());
+      if(j.status==="not_started"){ /* not running */ }
+      else if(!j.error){
+        $("#m_name").textContent = j.name || "Unknown";
+        $("#m_emotion").textContent = j.emotion || "—";
+        $("#m_arousal").textContent = (j.arousal||0).toFixed(1);
+        $("#m_motion").textContent = (j.motion||0).toFixed(1);
+        $("#m_entry").textContent = j.entry_time ? new Date(j.entry_time).toLocaleString() : "—";
+        $("#m_last").textContent = j.last_seen ? new Date(j.last_seen).toLocaleString() : "—";
+      }
+    }catch(e){}
+    pollTimer = setTimeout(step, 800);
+  };
+  step();
+}
+
+function startEventPolling(){
+  if(eventsPollTimer) return;
+  const step = async ()=>{
+    try{
+      const j = await fetch("/events").then(r=>r.json());
+      const box = $("#log");
+      if (Array.isArray(j.events)){
+        box.innerHTML = j.events.slice(0,50).map(line => `<div class="line">${line}</div>`).join("");
+      }
+    }catch(e){}
+    eventsPollTimer = setTimeout(step, 1200);
+  };
+  step();
+}
+
+async function startCamera(){
+  const r = await fetch("/start_camera", {method:"POST"});
+  if(r.ok){
+    flash("Camera started.");
+    ph.style.display = "none";
+    video.style.display = "block";
+    video.src = "/video_feed?ts=" + Date.now();
+    video.onerror = () => { ph.style.display = "flex"; video.style.display = "none"; flash("Stream error. Is the camera busy?", "danger"); };
+    startPolling();
+    startEventPolling();
+  }else{
+    const j = await r.json(); flash(j.error||"Failed to start camera","danger");
+  }
+}
+async function stopCamera(){
+  const r = await fetch("/stop_camera", {method:"POST"});
+  if(r.ok){
+    flash("Camera stopped.");
+    video.removeAttribute("src");
+    video.style.display = "none";
+    ph.style.display = "flex";
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer=null; }
+    if (eventsPollTimer) { clearTimeout(eventsPollTimer); eventsPollTimer=null; }
+  }
+}
+async function snapshot(){
+  const r = await fetch("/snapshot", {method:"POST"});
+  const j = await r.json();
+  if(r.ok && j.saved){ flash("Snapshot saved."); loadGallery(); }
+  else{ flash(j.error||"Snapshot failed","danger"); }
+}
+
+// ----- Gallery -----
+async function loadGallery(){
+  const data = await fetch("/photos").then(r=>r.json());
+  const wrap = $("#galleryGrid");
+  wrap.innerHTML = "";
+  for(const p of data.photos){
+    const card = document.createElement("div");
+    card.className="card";
+    card.innerHTML = `
+      <img src="${p.url}" class="thumb" alt="photo">
+      <div class="meta">
+        <div>${new Date(p.timestamp).toLocaleString()}</div>
+        ${p.emotion ? `<div>Emotion: ${p.emotion}</div>` : ``}
+        ${p.unknown ? `<div>Unknown</div>` : ``}
+      </div>
+      <div class="actions">
+        <button class="btn danger" onclick="deletePhoto(${p.id})">Delete</button>
+      </div>
+    `;
+    wrap.appendChild(card);
+  }
+}
+async function deletePhoto(id){
+  const r = await fetch(`/delete_photo/${id}`, {method:"POST"});
+  if(r.ok){ flash("Photo deleted."); loadGallery(); }
+}
+$("#uploadForm")?.addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const fd = new FormData();
+  const files = $("#photos").files;
+  for(const f of files) fd.append("photos", f);
+  const r = await fetch("/upload", {method:"POST", body:fd});
+  const j = await r.json();
+  if(r.ok){ flash(`Uploaded ${j.saved} photo(s).`); loadGallery(); $("#photos").value=""; }
+  else{ flash(j.error||"Upload failed","danger"); }
+});
+</script>
+</body>
+</html>
